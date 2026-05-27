@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panel Fiscal — Enrique Ripoll</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  :root {
+    --bg: #0e0f11;
+    --surface: #16181c;
+    --surface2: #1e2026;
+    --border: #2a2d35;
+    --accent: #f0c040;
+    --accent2: #4ade80;
+    --danger: #f87171;
+    --muted: #6b7280;
+    --text: #e8eaed;
+    --text2: #9ca3af;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: 'Syne', sans-serif; min-height: 100vh; }
+
+  /* LOGIN */
+  #login-screen {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; gap: 24px;
+  }
+  #login-screen h1 { font-size: 32px; font-weight: 800; }
+  #login-screen h1 span { color: var(--accent); }
+  #login-screen p { color: var(--text2); font-family: 'DM Mono', monospace; font-size: 13px; }
+  #login-screen .login-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    padding: 40px; text-align: center; max-width: 400px; width: 90%;
+  }
+  #login-screen .login-card p { margin-bottom: 24px; font-size: 14px; color: var(--text2); font-family: 'Syne'; }
+
+  /* MAIN APP */
+  #app { display: none; padding: 24px; max-width: 1400px; margin: 0 auto; }
+
+  .header {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--border);
+  }
+  .header-left h1 { font-size: 26px; font-weight: 800; }
+  .header-left h1 span { color: var(--accent); }
+  .header-left p { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+  .user-info { text-align: right; font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text2); }
+  .btn-logout {
+    background: var(--surface2); border: 1px solid var(--border); color: var(--text2);
+    padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-family: 'DM Mono', monospace;
+  }
+  .btn-logout:hover { color: var(--danger); border-color: var(--danger); }
+
+  .alert-banner {
+    background: linear-gradient(135deg, rgba(248,113,113,0.12), rgba(248,113,113,0.05));
+    border: 1px solid rgba(248,113,113,0.3); border-radius: 12px; padding: 14px 18px;
+    margin-bottom: 20px; display: flex; align-items: center; gap: 12px;
+  }
+  .alert-banner .msg { font-size: 14px; }
+  .alert-banner .msg strong { color: var(--danger); }
+  .alert-banner .msg span { color: var(--text2); font-size: 12px; display: block; margin-top: 2px; font-family: 'DM Mono', monospace; }
+
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+  .card-title { font-family: 'DM Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); margin-bottom: 10px; }
+  .card-value { font-size: 26px; font-weight: 800; letter-spacing: -1px; }
+  .card-value.danger { color: var(--danger); }
+  .card-value.success { color: var(--accent2); }
+  .card-value.warning { color: var(--accent); }
+  .card-sub { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text2); margin-top: 5px; }
+
+  .tabs { display: flex; gap: 4px; margin-bottom: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 4px; }
+  .tab { flex: 1; padding: 8px; text-align: center; border-radius: 7px; cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted); transition: all 0.2s; }
+  .tab.active { background: var(--accent); color: #0e0f11; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  .section-title { font-size: 15px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .section-title::before { content: ''; display: block; width: 3px; height: 16px; background: var(--accent); border-radius: 2px; }
+
+  .pill { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-family: 'DM Mono', monospace; }
+  .pill-danger { background: rgba(248,113,113,0.15); color: var(--danger); border: 1px solid rgba(248,113,113,0.3); }
+  .pill-success { background: rgba(74,222,128,0.15); color: var(--accent2); border: 1px solid rgba(74,222,128,0.3); }
+  .pill-warning { background: rgba(240,192,64,0.15); color: var(--accent); border: 1px solid rgba(240,192,64,0.3); }
+  .pill-muted { background: rgba(107,114,128,0.15); color: var(--muted); border: 1px solid rgba(107,114,128,0.3); }
+
+  .table { width: 100%; border-collapse: collapse; }
+  .table th { font-family: 'DM Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); text-align: left; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .table td { padding: 9px 0; font-size: 13px; border-bottom: 1px solid rgba(42,45,53,0.5); }
+  .table td.num { text-align: right; font-family: 'DM Mono', monospace; }
+  .table .total td { font-weight: 700; color: var(--accent); border-top: 1px solid var(--border); border-bottom: none; padding-top: 12px; }
+
+  .row-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .row-item:last-child { border-bottom: none; }
+  .row-label { font-size: 13px; }
+  .row-label small { display: block; font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .row-val { font-family: 'DM Mono', monospace; font-size: 13px; }
+
+  .nota { background: rgba(240,192,64,0.08); border: 1px solid rgba(240,192,64,0.2); border-radius: 10px; padding: 12px 16px; font-size: 12px; color: var(--text2); margin-top: 12px; }
+  .nota strong { color: var(--accent); }
+
+  /* DRIVE FILES */
+  .drive-section { }
+  .drive-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .btn-refresh {
+    background: var(--surface2); border: 1px solid var(--border); color: var(--text2);
+    padding: 6px 14px; border-radius: 8px; cursor: pointer; font-size: 12px; font-family: 'DM Mono', monospace;
+    transition: all 0.2s;
+  }
+  .btn-refresh:hover { border-color: var(--accent); color: var(--accent); }
+  .folder-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .folder-card {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px; cursor: pointer; transition: all 0.2s;
+  }
+  .folder-card:hover { border-color: var(--accent); background: rgba(240,192,64,0.05); }
+  .folder-card .folder-icon { font-size: 24px; margin-bottom: 8px; }
+  .folder-card .folder-name { font-size: 12px; font-weight: 600; }
+  .folder-card .folder-count { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  .file-list { }
+  .file-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 12px; border-radius: 8px; margin-bottom: 6px;
+    background: var(--surface2); border: 1px solid var(--border);
+    cursor: pointer; transition: all 0.2s;
+  }
+  .file-item:hover { border-color: var(--accent2); }
+  .file-left { display: flex; align-items: center; gap: 10px; }
+  .file-icon { font-size: 18px; }
+  .file-name { font-size: 13px; font-weight: 600; }
+  .file-date { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); }
+  .file-open { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--accent2); }
+
+  .breadcrumb { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 13px; }
+  .breadcrumb span { color: var(--muted); cursor: pointer; }
+  .breadcrumb span:hover { color: var(--accent); }
+  .breadcrumb .sep { color: var(--border); }
+  .breadcrumb .current { color: var(--text); font-weight: 600; }
+
+  .loading { text-align: center; padding: 40px; color: var(--muted); font-family: 'DM Mono', monospace; font-size: 13px; }
+  .loading::after { content: '...'; animation: dots 1.5s infinite; }
+  @keyframes dots { 0%,20%{content:'.'} 40%,60%{content:'..'} 80%,100%{content:'...'} }
+
+  .timeline-item { display: flex; gap: 14px; margin-bottom: 14px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+  .dot-danger { background: var(--danger); box-shadow: 0 0 8px rgba(248,113,113,0.5); }
+  .dot-warning { background: var(--accent); box-shadow: 0 0 8px rgba(240,192,64,0.5); }
+  .dot-success { background: var(--accent2); }
+  .dot-muted { background: var(--muted); }
+  .tl-date { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); }
+  .tl-title { font-size: 14px; font-weight: 600; margin: 2px 0; }
+  .tl-desc { font-size: 12px; color: var(--text2); }
+
+  .footer { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--border); text-align: center; font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); }
+
+  @media (max-width: 768px) {
+    .grid-4 { grid-template-columns: 1fr 1fr; }
+    .grid-3 { grid-template-columns: 1fr; }
+    .grid-2 { grid-template-columns: 1fr; }
+    .tabs { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <h1>Panel <span>Fiscal</span></h1>
+  <p>RIPOLL GARCIA ENRIQUE · 48781551T</p>
+  <div class="login-card">
+    <p>Accede con tu cuenta de Google para conectar con tus facturas en Drive</p>
+    <div id="g_id_onload"
+      data-client_id="752404003433-pghc9h43ra06oflfuukm3olfevjiul00.apps.googleusercontent.com"
+      data-callback="handleCredentialResponse"
+      data-auto_prompt="false">
+    </div>
+    <div class="g_id_signin"
+      data-type="standard"
+      data-size="large"
+      data-theme="filled_black"
+      data-text="sign_in_with"
+      data-shape="rectangular"
+      data-logo_alignment="left">
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="header">
+    <div class="header-left">
+      <h1>Panel <span>Fiscal</span></h1>
+      <p>RIPOLL GARCIA ENRIQUE · 48781551T · Epígrafe 849.5 · Módulos</p>
+    </div>
+    <div class="header-right">
+      <div class="user-info" id="user-info"></div>
+      <button class="btn-logout" onclick="signOut()">Cerrar sesión</button>
+    </div>
+  </div>
+
+  <div class="alert-banner">
+    <div>⚠️</div>
+    <div class="msg">
+      <strong>Pago aplazado vence el 20 de julio de 2026</strong>
+      <span>413,99 € serán cargados automáticamente en tu cuenta terminada en ...4240</span>
+    </div>
+  </div>
+
+  <div class="grid-4">
+    <div class="card">
+      <div class="card-title">Deuda total pendiente</div>
+      <div class="card-value danger">413,99 €</div>
+      <div class="card-sub">Vence 20/07/2026</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Ingresos 2025 (jun-dic)</div>
+      <div class="card-value warning">19.090 €</div>
+      <div class="card-sub">Media 2.727 €/mes</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Ingresos 2026 (ene-mar)</div>
+      <div class="card-value warning">7.890 €</div>
+      <div class="card-sub">Media 2.630 €/mes</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Cuota autónomo actual</div>
+      <div class="card-value success">88,56 €</div>
+      <div class="card-sub">Tarifa plana · hasta jun 2026</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('deudas')">💳 Deudas</div>
+    <div class="tab" onclick="showTab('calendario')">📅 Calendario</div>
+    <div class="tab" onclick="showTab('ingresos')">📈 Ingresos</div>
+    <div class="tab" onclick="showTab('facturas')">📂 Facturas Drive</div>
+    <div class="tab" onclick="showTab('cuotas')">🏛️ Cuotas</div>
+  </div>
+
+  <!-- DEUDAS -->
+  <div id="tab-deudas" class="tab-content active">
+    <div class="grid-2">
+      <div class="card">
+        <div class="section-title">Deudas aplazadas con Hacienda</div>
+        <div class="row-item">
+          <div class="row-label">IRPF — Pago fraccionado 1T 2026<small>Modelo 131 · Exp. 032640355520G · Vence 20/07/2026</small></div>
+          <div class="row-val" style="color:var(--danger)">177,31 €</div>
+        </div>
+        <div class="row-item">
+          <div class="row-label">IVA — Autoliquidación 1T 2026<small>Modelo 303 · Exp. 032640355495W · Vence 20/07/2026</small></div>
+          <div class="row-val" style="color:var(--danger)">236,68 €</div>
+        </div>
+        <div class="row-item" style="margin-top:8px">
+          <div class="row-label" style="font-weight:700">TOTAL cargo 20/07/2026</div>
+          <div class="row-val" style="color:var(--accent);font-size:18px;font-weight:800">413,99 €</div>
+        </div>
+        <div class="nota">ℹ️ Cargo automático por domiciliación. Asegura saldo en cuenta ...4240.</div>
+      </div>
+      <div class="card">
+        <div class="section-title">Estado fiscal general</div>
+        <div class="row-item"><div class="row-label">Notificaciones AEAT</div><span class="pill pill-success">✓ Ninguna</span></div>
+        <div class="row-item"><div class="row-label">IVA 4T 2025</div><span class="pill pill-success">✓ Devuelto 585,10 €</span></div>
+        <div class="row-item"><div class="row-label">IRPF 2025</div><span class="pill pill-success">✓ Pagado 166,20 €</span></div>
+        <div class="row-item"><div class="row-label">Seguridad Social</div><span class="pill pill-success">✓ Al corriente</span></div>
+        <div class="row-item"><div class="row-label">131 + 303 del 1T 2026</div><span class="pill pill-success">✓ Presentado 21/04/2026</span></div>
+        <div class="row-item"><div class="row-label">Renta 2025</div><span class="pill pill-warning">⏳ Antes 30/06/2026</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CALENDARIO -->
+  <div id="tab-calendario" class="tab-content">
+    <div class="card">
+      <div class="section-title">Próximas obligaciones</div>
+      <div class="timeline-item"><div class="dot dot-danger"></div><div><div class="tl-date">JUNIO 2026</div><div class="tl-title">Último mes de Tarifa Plana</div><div class="tl-desc">Último mes a 88,56 €. A partir de julio pagas ~297 €/mes (+208 €/mes).</div></div></div>
+      <div class="timeline-item"><div class="dot dot-warning"></div><div><div class="tl-date">ANTES DEL 30/06/2026</div><div class="tl-title">Renta 2025 — Modelo 100</div><div class="tl-desc">Tu gestor debe presentarla. Ingresos 2025: 19.090 € netos. Probable resultado a pagar.</div></div></div>
+      <div class="timeline-item"><div class="dot dot-danger"></div><div><div class="tl-date">20 JULIO 2026</div><div class="tl-title">⚠️ Cargo aplazamiento — 413,99 €</div><div class="tl-desc">Domiciliación automática en cuenta ...4240. IRPF 177,31 € + IVA 236,68 €.</div></div></div>
+      <div class="timeline-item"><div class="dot dot-warning"></div><div><div class="tl-date">20 JULIO 2026</div><div class="tl-title">2T 2026 — Modelos 131 y 303</div><div class="tl-desc">Pago fraccionado IRPF (~175 €) e IVA trimestral (variable).</div></div></div>
+      <div class="timeline-item"><div class="dot dot-warning"></div><div><div class="tl-date">JULIO 2026</div><div class="tl-title">Primera cuota autónomo sin tarifa plana</div><div class="tl-desc">~297 €/mes desde julio. Subida de 208 €/mes.</div></div></div>
+      <div class="timeline-item"><div class="dot dot-muted"></div><div><div class="tl-date">OCTUBRE 2026</div><div class="tl-title">Revisión régimen fiscal 2027</div><div class="tl-desc">Reunión con gestor: ¿cambiar a Estimación Directa en enero 2027?</div></div></div>
+      <div class="timeline-item"><div class="dot dot-muted"></div><div><div class="tl-date">20 OCTUBRE 2026</div><div class="tl-title">3T 2026 — Modelos 131 y 303</div><div class="tl-desc">Pago fraccionado IRPF (~175 €) e IVA trimestral (variable).</div></div></div>
+      <div class="timeline-item"><div class="dot dot-muted"></div><div><div class="tl-date">20 ENERO 2027</div><div class="tl-title">4T 2026 + posible cambio de régimen</div><div class="tl-desc">Último trimestre del año. Fecha límite para solicitar cambio a Estimación Directa 2027.</div></div></div>
+    </div>
+  </div>
+
+  <!-- INGRESOS -->
+  <div id="tab-ingresos" class="tab-content">
+    <div class="grid-2">
+      <div class="card">
+        <div class="section-title">Ingresos 2025 (jun-dic)</div>
+        <table class="table">
+          <thead><tr><th>Mes</th><th>Factura</th><th class="num">Neto</th></tr></thead>
+          <tbody>
+            <tr><td>Junio 2025</td><td>JSIS_1946_01</td><td class="num">1.040,00 €</td></tr>
+            <tr><td>Julio 2025</td><td>JSIS_1946_02</td><td class="num">3.250,00 €</td></tr>
+            <tr><td>Agosto 2025</td><td>JSIS_1946_03</td><td class="num">3.250,00 €</td></tr>
+            <tr><td>Septiembre 2025</td><td>JSIS_1946_04</td><td class="num">1.690,00 €</td></tr>
+            <tr><td>Octubre 2025</td><td>JSIS_F2501</td><td class="num">3.380,00 €</td></tr>
+            <tr><td>Noviembre 2025</td><td>JSIS_F2502</td><td class="num">3.280,00 €</td></tr>
+            <tr><td>Diciembre 2025</td><td>JSIS_F2503</td><td class="num">3.200,00 €</td></tr>
+          </tbody>
+          <tfoot><tr class="total"><td colspan="2">TOTAL 2025</td><td class="num">19.090,00 €</td></tr></tfoot>
+        </table>
+      </div>
+      <div class="card">
+        <div class="section-title">Ingresos 2026 (ene-mar)</div>
+        <table class="table">
+          <thead><tr><th>Mes</th><th>Factura</th><th class="num">Neto</th></tr></thead>
+          <tbody>
+            <tr><td>Enero 2026</td><td>JSIS_F2601</td><td class="num">2.630,00 €</td></tr>
+            <tr><td>Febrero 2026</td><td>JSIS_F2602</td><td class="num">2.540,00 €</td></tr>
+            <tr><td>Marzo 2026</td><td>JSIS_F2603</td><td class="num">2.720,00 €</td></tr>
+          </tbody>
+          <tfoot><tr class="total"><td colspan="2">TOTAL 2026</td><td class="num">7.890,00 €</td></tr></tfoot>
+        </table>
+        <div class="nota" style="margin-top:14px"><strong>📊 Proyección anual 2026:</strong> ~32.300 € · Media ~2.693 €/mes</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FACTURAS DRIVE -->
+  <div id="tab-facturas" class="tab-content">
+    <div class="card">
+      <div class="drive-header">
+        <div class="section-title" style="margin-bottom:0">Facturas en Google Drive</div>
+        <button class="btn-refresh" onclick="loadDriveFolders()">↻ Actualizar</button>
+      </div>
+      <div id="breadcrumb" class="breadcrumb" style="display:none"></div>
+      <div id="drive-content">
+        <div class="loading">Cargando carpetas desde Drive</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CUOTAS -->
+  <div id="tab-cuotas" class="tab-content">
+    <div class="grid-3">
+      <div class="card">
+        <div class="section-title">IRPF Trimestral (Módulos 131)</div>
+        <div class="row-item"><div class="row-label">2T 2025<small>inicio actividad</small></div><span class="pill pill-muted">0,00 €</span></div>
+        <div class="row-item"><div class="row-label">3T 2025<small>red. 80%</small></div><div class="row-val">79,19 €</div></div>
+        <div class="row-item"><div class="row-label">4T 2025<small>red. 80%</small></div><div class="row-val">87,01 €</div></div>
+        <div class="row-item"><div class="row-label">1T 2026<small>red. 90%</small></div><span class="pill pill-danger">175,53 € aplazado</span></div>
+        <div class="row-item"><div class="row-label">2T-4T 2026<small>red. 90% estimado</small></div><div class="row-val">~175 €/trim</div></div>
+        <div class="row-item"><div class="row-label">2027 en adelante<small>sin reducción</small></div><span class="pill pill-warning">~300-400 €/trim</span></div>
+      </div>
+      <div class="card">
+        <div class="section-title">Cuota Autónomo (RETA)</div>
+        <div class="row-item"><div class="row-label">Hasta junio 2026<small>Tarifa plana</small></div><span class="pill pill-success">88,56 €/mes</span></div>
+        <div class="row-item"><div class="row-label">Desde julio 2026<small>Base 950,98 € · tipo 31,20%</small></div><span class="pill pill-danger">~297 €/mes</span></div>
+        <div class="row-item"><div class="row-label">Incremento mensual</div><div class="row-val" style="color:var(--danger)">+208 €/mes</div></div>
+        <div class="row-item"><div class="row-label">NUSS</div><div class="row-val" style="font-size:11px">0311163588-04</div></div>
+        <div class="nota"><strong>⚠️</strong> Con rendimientos ~1.850 €/mes la SS puede regularizar tu base al alza en 2026.</div>
+      </div>
+      <div class="card">
+        <div class="section-title">IVA Trimestral (Módulos 303)</div>
+        <div class="row-item"><div class="row-label">2T 2025<small>Compra furgoneta</small></div><span class="pill pill-success">-2.362,53 € comp.</span></div>
+        <div class="row-item"><div class="row-label">3T 2025</div><span class="pill pill-muted">0,00 €</span></div>
+        <div class="row-item"><div class="row-label">4T 2025</div><span class="pill pill-success">+585,10 € devuelto</span></div>
+        <div class="row-item"><div class="row-label">1T 2026</div><span class="pill pill-danger">234,31 € aplazado</span></div>
+        <div class="row-item"><div class="row-label">Próximos trimestres</div><div class="row-val">~200-250 €</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">Panel Fiscal · Enrique Ripoll Garcia · Datos de AEAT, Importass y Google Drive</div>
+</div>
+
+<script>
+const CLIENT_ID = '752404003433-pghc9h43ra06oflfuukm3olfevjiul00.apps.googleusercontent.com';
+const FOLDER_ID = '1Iuvy_kHRee1YbEpMpoFC5QQaEg07tJ1F';
+const SCOPES = 'https://www.googleapis.com/auth/drive.readonly';
+
+let accessToken = null;
+let folderStack = [];
+
+// Google Identity Services callback
+function handleCredentialResponse(response) {
+  // Got ID token, now get access token for Drive API
+  const client = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID,
+    scope: SCOPES,
+    callback: (tokenResponse) => {
+      if (tokenResponse.access_token) {
+        accessToken = tokenResponse.access_token;
+        showApp(response);
+        loadDriveFolders();
+      }
+    }
+  });
+  client.requestAccessToken();
+}
+
+function showApp(credResponse) {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  // Decode JWT to get user info
+  try {
+    const payload = JSON.parse(atob(credResponse.credential.split('.')[1]));
+    document.getElementById('user-info').innerHTML = payload.name + '<br>' + payload.email;
+  } catch(e) {}
+}
+
+function signOut() {
+  google.accounts.id.disableAutoSelect();
+  accessToken = null;
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('app').style.display = 'none';
+}
+
+function showTab(name) {
+  const tabs = ['deudas','calendario','ingresos','facturas','cuotas'];
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', tabs[i] === name));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  if (name === 'facturas' && accessToken && folderStack.length === 0) loadDriveFolders();
+}
+
+async function driveRequest(url) {
+  const res = await fetch(url, { headers: { Authorization: 'Bearer ' + accessToken } });
+  if (!res.ok) throw new Error('Drive API error: ' + res.status);
+  return res.json();
+}
+
+async function loadDriveFolders(folderId, folderName) {
+  const targetId = folderId || FOLDER_ID;
+  const content = document.getElementById('drive-content');
+  const breadcrumb = document.getElementById('breadcrumb');
+
+  if (folderId) {
+    folderStack.push({ id: folderId, name: folderName });
+  } else {
+    folderStack = [];
+  }
+
+  // Update breadcrumb
+  if (folderStack.length > 0) {
+    breadcrumb.style.display = 'flex';
+    breadcrumb.innerHTML = '<span onclick="loadDriveFolders()">📂 FACTURAS</span>';
+    folderStack.forEach((f, i) => {
+      breadcrumb.innerHTML += '<span class="sep">›</span>';
+      if (i < folderStack.length - 1) {
+        breadcrumb.innerHTML += `<span onclick="goToLevel(${i})">${f.name}</span>`;
+      } else {
+        breadcrumb.innerHTML += `<span class="current">${f.name}</span>`;
+      }
+    });
+  } else {
+    breadcrumb.style.display = 'none';
+  }
+
+  content.innerHTML = '<div class="loading">Cargando desde Drive</div>';
+
+  try {
+    const q = `'${targetId}' in parents and trashed = false`;
+    const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,mimeType,modifiedTime,webViewLink)&orderBy=name`;
+    const data = await driveRequest(url);
+    const files = data.files || [];
+
+    if (files.length === 0) {
+      content.innerHTML = '<div class="loading">No hay archivos en esta carpeta</div>';
+      return;
+    }
+
+    const folders = files.filter(f => f.mimeType === 'application/vnd.google-apps.folder');
+    const docs = files.filter(f => f.mimeType !== 'application/vnd.google-apps.folder');
+
+    let html = '';
+
+    if (folders.length > 0) {
+      html += '<div class="folder-grid">';
+      folders.forEach(f => {
+        html += `<div class="folder-card" onclick="loadDriveFolders('${f.id}', '${f.name}')">
+          <div class="folder-icon">📁</div>
+          <div class="folder-name">${f.name}</div>
+          <div class="folder-count">Haz clic para abrir</div>
+        </div>`;
+      });
+      html += '</div>';
+    }
+
+    if (docs.length > 0) {
+      html += '<div class="file-list">';
+      docs.forEach(f => {
+        const icon = f.mimeType === 'application/pdf' ? '📄' : '📎';
+        const date = new Date(f.modifiedTime).toLocaleDateString('es-ES');
+        html += `<div class="file-item" onclick="window.open('${f.webViewLink}', '_blank')">
+          <div class="file-left">
+            <div class="file-icon">${icon}</div>
+            <div>
+              <div class="file-name">${f.name}</div>
+              <div class="file-date">Modificado: ${date}</div>
+            </div>
+          </div>
+          <div class="file-open">Abrir ↗</div>
+        </div>`;
+      });
+      html += '</div>';
+    }
+
+    content.innerHTML = html;
+  } catch(e) {
+    content.innerHTML = `<div class="nota" style="color:var(--danger)">Error al cargar Drive: ${e.message}. Refresca la página y vuelve a iniciar sesión.</div>`;
+  }
+}
+
+function goToLevel(index) {
+  const target = folderStack[index];
+  folderStack = folderStack.slice(0, index);
+  loadDriveFolders(target.id, target.name);
+}
+</script>
+</body>
+</html>
