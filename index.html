@@ -383,13 +383,18 @@ let folderStack = [];
 
 // Google Identity Services callback
 function handleCredentialResponse(response) {
-  // Got ID token, now get access token for Drive API
+  // Save credential to sessionStorage
+  sessionStorage.setItem('gsi_credential', response.credential);
   const client = google.accounts.oauth2.initTokenClient({
     client_id: CLIENT_ID,
     scope: SCOPES,
     callback: (tokenResponse) => {
       if (tokenResponse.access_token) {
         accessToken = tokenResponse.access_token;
+        // Save access token with expiry
+        const expiry = Date.now() + (tokenResponse.expires_in * 1000);
+        sessionStorage.setItem('gsi_access_token', tokenResponse.access_token);
+        sessionStorage.setItem('gsi_expiry', expiry);
         showApp(response);
         loadDriveFolders();
       }
@@ -401,7 +406,6 @@ function handleCredentialResponse(response) {
 function showApp(credResponse) {
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app').style.display = 'block';
-  // Decode JWT to get user info
   try {
     const payload = JSON.parse(atob(credResponse.credential.split('.')[1]));
     document.getElementById('user-info').innerHTML = payload.name + '<br>' + payload.email;
@@ -411,9 +415,56 @@ function showApp(credResponse) {
 function signOut() {
   google.accounts.id.disableAutoSelect();
   accessToken = null;
+  sessionStorage.clear();
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('app').style.display = 'none';
 }
+
+// Try to restore session on page load
+function tryRestoreSession() {
+  const savedToken = sessionStorage.getItem('gsi_access_token');
+  const savedExpiry = sessionStorage.getItem('gsi_expiry');
+  const savedCredential = sessionStorage.getItem('gsi_credential');
+
+  if (savedToken && savedExpiry && savedCredential && Date.now() < parseInt(savedExpiry)) {
+    accessToken = savedToken;
+    showApp({ credential: savedCredential });
+    return true;
+  }
+  // Token expired or not found — silently request new one via One Tap
+  if (savedCredential) {
+    // Try to get a new access token silently
+    try {
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: CLIENT_ID,
+        scope: SCOPES,
+        prompt: '',
+        callback: (tokenResponse) => {
+          if (tokenResponse.access_token) {
+            accessToken = tokenResponse.access_token;
+            const expiry = Date.now() + (tokenResponse.expires_in * 1000);
+            sessionStorage.setItem('gsi_access_token', tokenResponse.access_token);
+            sessionStorage.setItem('gsi_expiry', expiry);
+            showApp({ credential: savedCredential });
+          }
+        }
+      });
+      client.requestAccessToken();
+      return true;
+    } catch(e) {}
+  }
+  return false;
+}
+
+// Run on load
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    if (!tryRestoreSession()) {
+      // Show login normally
+      document.getElementById('login-screen').style.display = 'flex';
+    }
+  }, 500);
+});
 
 function showTab(name) {
   const tabs = ['deudas','calendario','ingresos','facturas','cuotas'];
