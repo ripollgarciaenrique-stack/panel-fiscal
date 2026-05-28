@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Panel Fiscal — Enrique Ripoll</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
   :root {
     --bg: #0e0f11;
@@ -21,6 +20,27 @@
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { background: var(--bg); color: var(--text); font-family: 'Syne', sans-serif; min-height: 100vh; }
+
+
+  /* PIN */
+  #login-screen {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; gap: 20px;
+  }
+  #login-screen h1 { font-size: 32px; font-weight: 800; }
+  #login-screen h1 span { color: var(--accent); }
+  #login-screen > p { color: var(--text2); font-family: 'DM Mono', monospace; font-size: 13px; }
+  #login-screen .login-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    padding: 32px; text-align: center; max-width: 320px; width: 90%;
+  }
+  #login-screen .login-card > p { margin-bottom: 16px; font-size: 14px; color: var(--text2); }
+  .pin-btn {
+    background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 10px; font-size: 20px; font-weight: 700; padding: 14px;
+    cursor: pointer; transition: all 0.15s; font-family: 'Syne', sans-serif;
+  }
+  .pin-btn:hover, .pin-btn:active { background: var(--border); border-color: var(--accent); }
 
   /* LOGIN */
   #login-screen {
@@ -175,20 +195,23 @@
   <h1>Panel <span>Fiscal</span></h1>
   <p>RIPOLL GARCIA ENRIQUE · 48781551T</p>
   <div class="login-card">
-    <p>Accede con tu cuenta de Google para conectar con tus facturas en Drive</p>
-    <div id="g_id_onload"
-      data-client_id="752404003433-pghc9h43ra06oflfuukm3olfevjiul00.apps.googleusercontent.com"
-      data-callback="handleCredentialResponse"
-      data-auto_prompt="false">
+    <p>Introduce tu PIN para acceder</p>
+    <div id="pin-display" style="font-size:32px;letter-spacing:12px;margin:16px 0;font-family:'DM Mono',monospace;color:var(--accent)">____</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:220px;margin:0 auto 16px;">
+      <button class="pin-btn" onclick="pinPress('1')">1</button>
+      <button class="pin-btn" onclick="pinPress('2')">2</button>
+      <button class="pin-btn" onclick="pinPress('3')">3</button>
+      <button class="pin-btn" onclick="pinPress('4')">4</button>
+      <button class="pin-btn" onclick="pinPress('5')">5</button>
+      <button class="pin-btn" onclick="pinPress('6')">6</button>
+      <button class="pin-btn" onclick="pinPress('7')">7</button>
+      <button class="pin-btn" onclick="pinPress('8')">8</button>
+      <button class="pin-btn" onclick="pinPress('9')">9</button>
+      <button class="pin-btn pin-clear" onclick="pinClear()" style="grid-column:1">✕</button>
+      <button class="pin-btn" onclick="pinPress('0')">0</button>
+      <button class="pin-btn pin-ok" onclick="pinSubmit()" style="background:var(--accent);color:#000">✓</button>
     </div>
-    <div class="g_id_signin"
-      data-type="standard"
-      data-size="large"
-      data-theme="filled_black"
-      data-text="sign_in_with"
-      data-shape="rectangular"
-      data-logo_alignment="left">
-    </div>
+    <div id="pin-error" style="color:var(--danger);font-size:12px;font-family:'DM Mono',monospace;min-height:16px"></div>
   </div>
 </div>
 
@@ -374,97 +397,67 @@
 </div>
 
 <script>
-const CLIENT_ID = '752404003433-pghc9h43ra06oflfuukm3olfevjiul00.apps.googleusercontent.com';
 const FOLDER_ID = '1Iuvy_kHRee1YbEpMpoFC5QQaEg07tJ1F';
-const SCOPES = 'https://www.googleapis.com/auth/drive.readonly';
+const PIN = '1999'; // Tu PIN de acceso
 
 let accessToken = null;
 let folderStack = [];
+let pinInput = '';
 
-// Google Identity Services callback
-function handleCredentialResponse(response) {
-  // Save credential to sessionStorage
-  sessionStorage.setItem('gsi_credential', response.credential);
-  const client = google.accounts.oauth2.initTokenClient({
-    client_id: CLIENT_ID,
-    scope: SCOPES,
-    callback: (tokenResponse) => {
-      if (tokenResponse.access_token) {
-        accessToken = tokenResponse.access_token;
-        // Save access token with expiry
-        const expiry = Date.now() + (tokenResponse.expires_in * 1000);
-        sessionStorage.setItem('gsi_access_token', tokenResponse.access_token);
-        sessionStorage.setItem('gsi_expiry', expiry);
-        showApp(response);
-        loadDriveFolders();
-      }
-    }
-  });
-  client.requestAccessToken();
+function pinPress(digit) {
+  if (pinInput.length >= 4) return;
+  pinInput += digit;
+  updatePinDisplay();
+  if (pinInput.length === 4) setTimeout(pinSubmit, 200);
 }
 
-function showApp(credResponse) {
-  document.getElementById('login-screen').style.display = 'none';
-  document.getElementById('app').style.display = 'block';
-  try {
-    const payload = JSON.parse(atob(credResponse.credential.split('.')[1]));
-    document.getElementById('user-info').innerHTML = payload.name + '<br>' + payload.email;
-  } catch(e) {}
+function pinClear() {
+  pinInput = '';
+  updatePinDisplay();
+  document.getElementById('pin-error').textContent = '';
+}
+
+function updatePinDisplay() {
+  const filled = pinInput.length;
+  let display = '';
+  for (let i = 0; i < 4; i++) {
+    display += i < filled ? '●' : '_';
+  }
+  document.getElementById('pin-display').textContent = display;
+}
+
+function pinSubmit() {
+  if (pinInput === PIN) {
+    localStorage.setItem('pf_auth', '1');
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    document.getElementById('user-info').textContent = 'Enrique Ripoll';
+    loadDriveFolders();
+  } else {
+    document.getElementById('pin-error').textContent = 'PIN incorrecto';
+    pinInput = '';
+    updatePinDisplay();
+  }
 }
 
 function signOut() {
-  google.accounts.id.disableAutoSelect();
-  accessToken = null;
-  sessionStorage.clear();
+  localStorage.removeItem('pf_auth');
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('app').style.display = 'none';
+  pinInput = '';
+  updatePinDisplay();
 }
 
-// Try to restore session on page load
-function tryRestoreSession() {
-  const savedToken = sessionStorage.getItem('gsi_access_token');
-  const savedExpiry = sessionStorage.getItem('gsi_expiry');
-  const savedCredential = sessionStorage.getItem('gsi_credential');
-
-  if (savedToken && savedExpiry && savedCredential && Date.now() < parseInt(savedExpiry)) {
-    accessToken = savedToken;
-    showApp({ credential: savedCredential });
-    return true;
-  }
-  // Token expired or not found — silently request new one via One Tap
-  if (savedCredential) {
-    // Try to get a new access token silently
-    try {
-      const client = google.accounts.oauth2.initTokenClient({
-        client_id: CLIENT_ID,
-        scope: SCOPES,
-        prompt: '',
-        callback: (tokenResponse) => {
-          if (tokenResponse.access_token) {
-            accessToken = tokenResponse.access_token;
-            const expiry = Date.now() + (tokenResponse.expires_in * 1000);
-            sessionStorage.setItem('gsi_access_token', tokenResponse.access_token);
-            sessionStorage.setItem('gsi_expiry', expiry);
-            showApp({ credential: savedCredential });
-          }
-        }
-      });
-      client.requestAccessToken();
-      return true;
-    } catch(e) {}
-  }
-  return false;
-}
-
-// Run on load
+// Auto-login if already authenticated
 window.addEventListener('load', () => {
-  setTimeout(() => {
-    if (!tryRestoreSession()) {
-      // Show login normally
-      document.getElementById('login-screen').style.display = 'flex';
-    }
-  }, 500);
+  if (localStorage.getItem('pf_auth') === '1') {
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    document.getElementById('user-info').textContent = 'Enrique Ripoll';
+  }
 });
+
+// Auth handled via PIN
 
 function showTab(name) {
   const tabs = ['deudas','calendario','ingresos','facturas','cuotas'];
@@ -475,7 +468,8 @@ function showTab(name) {
 }
 
 async function driveRequest(url) {
-  const res = await fetch(url, { headers: { Authorization: 'Bearer ' + accessToken } });
+  const sep = url.includes('?') ? '&' : '?';
+  const res = await fetch(url + sep + 'key=' + API_KEY);
   if (!res.ok) throw new Error('Drive API error: ' + res.status);
   return res.json();
 }
